@@ -57,42 +57,48 @@
   modal.addEventListener('click', e => { if (e.target === modal) closeYt(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') { closeYt(); setMenu(false); } });
 
-  /* 남은 날 (한국 시간 기준) */
-  const kstToday = () => { const n = new Date(Date.now() + 9 * 3600e3); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()); };
-  const left = (y, m, d) => Math.max(0, Math.round((Date.UTC(y, m - 1, d) - kstToday()) / 864e5));
+  /* 남은 날: 한국 시간 자정 기준 날짜 차이 */
+  const kst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
+  const today0 = Date.UTC(kst[0], kst[1] - 1, kst[2]);
+  const left = (y, m, d) => Math.max(0, Math.round((Date.UTC(y, m - 1, d) - today0) / 864e5));
   const fmt = n => n.toLocaleString('ko-KR');
   $('#d125').textContent = fmt(left(2027, 3, 1));
   $('#d2052').textContent = fmt(left(2052, 3, 3));
 
-  /* 퀴즈 */
-  const Q = [
-    { q: '1902년 3월 1일, 일곱 성도가 처음 예배드린 곳은 어디였을까요?', a: ['둔포리의 초가 15평 기도처', '함석지붕 예배당', '목조 37평 예배당'], c: 0, e: '이연일 성도 가족을 중심으로 초가집 15평을 고쳐 기도처로 삼았습니다.' },
-    { q: '1912년 사애리시 선교사가 둔포교회에 세운 학교의 이름은?', a: ['에덴유치원', '진명학교(여자매일학교)', '모성고등공민학교'], c: 1, e: '여자매일학교인 진명학교는 1916년 일본 경찰에 의해 강제로 문을 닫았습니다.' },
-    { q: '1951년 교인들은 무엇을 팔아 모성고등공민학교를 세웠을까요?', a: ['교회 종', '성미 15가마', '교회 땅 일부'], c: 1, e: '교인들이 바친 성미 15가마를 팔아 가난한 아이들의 학교를 세웠습니다.' },
-    { q: '새 성전에서 첫 예배를 드린 날은 언제일까요?', a: ['2017년 4월 9일', '2018년 12월 2일', '2022년 3월 12일'], c: 1, e: '2017년 4월 9일은 기공예배, 2022년 3월 12일은 봉헌예배였습니다.' },
-    { q: '2022년에 묻은 타임캡슐은 언제 열기로 했을까요?', a: ['2027년 3월 1일', '2042년 3월 12일', '2052년 3월 3일'], c: 2, e: '2052년 3월 3일, 지금의 어린이들이 어른이 되어 함께 열게 됩니다.' }
+  /* 연도 짝 맞추기 */
+  const P = [
+    { y: '1912', e: '사애리시 선교사가 여자매일학교인 진명학교를 세웠습니다', n: '진명학교는 1916년 일본 경찰에 의해 강제로 문을 닫았습니다.' },
+    { y: '1938', e: '둔포리 257-1번지에 목조 37평 예배당을 지었습니다', n: '교회는 그해 4월 기공식과 5월 봉헌이 동아일보에 실렸다고 소개합니다. 이 자리에서 80년을 예배했습니다.' },
+    { y: '1951', e: '교인들이 성미 15가마를 팔아 가난한 아이들의 학교를 세웠습니다', n: '같은 해 남창교회와 성곡교회도 세웠습니다.' },
+    { y: '2018', e: '아산테크노밸리 새 성전에서 첫 예배를 드렸습니다', n: '봉헌예배는 코로나로 미뤄져 2022년 3월 12일에 드렸습니다.' },
+    { y: '2052', e: '봉헌 기념 타임캡슐을 열기로 한 해입니다', n: '여는 날은 3월 3일. 지금의 어린이들이 어른이 되어 엽니다.' }
   ];
-  let qi = 0, score = 0;
-  const qq = $('#qq'), qa = $('#qa'), qf = $('#qf'), qn = $('#qn'), qnext = $('#qnext');
-  function show() {
-    const it = Q[qi]; qn.textContent = qi + 1; qq.textContent = it.q; qf.textContent = ''; qnext.hidden = true;
-    qa.innerHTML = '';
-    it.a.forEach((t, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+  const mev = $('#mev'), myr = $('#myr'), mf = $('#mf'), mre = $('#mre');
+  let pick = null, got = 0;
+  const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+  function build() {
+    pick = null; got = 0; mf.textContent = ''; mre.hidden = true; mev.innerHTML = ''; myr.innerHTML = '';
+    shuffle(P).forEach(it => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.textContent = it.e; b.dataset.y = it.y;
+      b.addEventListener('click', () => { if (b.classList.contains('done')) return; $$('button', mev).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); pick = b; mf.textContent = '이제 오른쪽에서 해를 고르세요.'; });
+      li.appendChild(b); mev.appendChild(li);
+    });
+    [...P].sort((a, b) => a.y - b.y).forEach(it => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.textContent = it.y;
       b.addEventListener('click', () => {
-        $$('button', qa).forEach((x, j) => { x.disabled = true; x.classList.add(j === it.c ? 'ok' : 'no'); });
-        if (i === it.c) score++;
-        qf.textContent = (i === it.c ? '맞았습니다. ' : '정답은 “' + it.a[it.c] + '”입니다. ') + it.e;
-        if (qi === Q.length - 1) qf.textContent += ' 다섯 문제 중 ' + score + '개를 맞혔습니다.';
-        qnext.hidden = false; qnext.textContent = qi < Q.length - 1 ? '다음 문제' : '처음부터 다시';
-        qnext.focus();
+        if (b.classList.contains('done')) return;
+        if (!pick) { mf.textContent = '먼저 왼쪽에서 일을 하나 고르세요.'; return; }
+        if (pick.dataset.y === it.y) {
+          pick.classList.remove('sel'); pick.classList.add('done'); b.classList.add('done'); b.disabled = true; got++;
+          mf.textContent = '맞습니다. ' + it.n; pick = null;
+          if (got === P.length) { mf.textContent += ' 다섯 쌍을 모두 맞혔습니다.'; mre.hidden = false; }
+        } else { b.classList.add('miss'); setTimeout(() => b.classList.remove('miss'), 700); mf.textContent = it.y + '년은 아닙니다. 다시 골라 보세요.'; }
       });
-      qa.appendChild(b);
+      li.appendChild(b); myr.appendChild(li);
     });
   }
-  qnext.addEventListener('click', () => {
-    if (qi < Q.length - 1) { qi++; show(); }
-    else { qi = 0; score = 0; show(); }
-  });
-  show();
+  mre.addEventListener('click', build);
+  build();
 })();
